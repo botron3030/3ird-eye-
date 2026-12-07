@@ -1,23 +1,28 @@
 <!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<button id="go" style="font:32px sans-serif">Start</button>
+<body style="background:#000;color:#300;margin:0;text-align:center">
+<button id="go" style="font:32px sans-serif;margin-top:40vh">Start</button>
 <div id="h" style="font:80px monospace"></div>
-<label><input type="checkbox" switch id="sw"></label>
+<label style="opacity:0"><input type="checkbox" switch id="sw"></label>
 <script>
-let last = 0, ac;
+let last = 0, wl;
+async function lock() {
+  try { wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && wl) lock();
+});
 go.onclick = async () => {
-  ac = new (window.AudioContext || webkitAudioContext)();
   await DeviceOrientationEvent.requestPermission();
+  await lock();
+  go.style.display = 'none';
   addEventListener('deviceorientation', e => {
     const h = e.webkitCompassHeading;
     if (h == null) return;
     document.getElementById('h').textContent = h.toFixed(0) + '°';
     if (Math.min(h, 360 - h) <= 5 && Date.now() - last > 600) {
       last = Date.now();
-      sw.click();                       // haptic (may be silent)
-      const o = ac.createOscillator();  // beep fallback
-      o.connect(ac.destination);
-      o.start(); o.stop(ac.currentTime + 0.1);
+      sw.click();
     }
   });
 };
