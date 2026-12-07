@@ -6,35 +6,31 @@
 <body style="font-family:sans-serif;text-align:center;margin:0;padding:20px">
 
 <h1 id="h" style="font:bold 90px monospace;margin:20px 0">--</h1>
-
 <div id="s">Tap Start</div>
 
 <p>
-  <button id="go" style="font-size:30px;padding:12px 30px">
-    Start
-  </button>
+<button id="go" style="font-size:30px;padding:12px 30px">Start</button>
 </p>
 
 <p>
-  Window ±
-  <input id="tol" type="number" value="15" style="font-size:24px;width:60px">°
-  <button id="setTol" style="font-size:20px;padding:6px 14px">
-    Set
-  </button>
+Window ±
+<input id="tol" type="number" value="15" style="font-size:24px;width:60px">°
+<button id="setTol" style="font-size:20px;padding:6px 14px">Set</button>
 </p>
 
 <p>
-  Pitch
-  <input id="hz" type="number" value="120" style="font-size:24px;width:80px"> Hz
-  <button id="setHz" style="font-size:20px;padding:6px 14px">
-    Set
-  </button>
+Pitch
+<input id="hz" type="number" value="120" style="font-size:24px;width:80px"> Hz
+<button id="setHz" style="font-size:20px;padding:6px 14px">Set</button>
 </p>
 
 <script>
 const $ = id => document.getElementById(id);
 
 let ac, gain, o1, o2, wl, tol = 15;
+
+// Pocket calibration
+const POCKET_OFFSET = 71;
 
 async function lock() {
   try {
@@ -118,26 +114,34 @@ function onHeading(e) {
     return;
   }
 
-  $('h').textContent = Math.round(h) + '°';
+  // Correct for measured pocket offset
+  const corrected = (h - POCKET_OFFSET + 360) % 360;
 
-  // Correct shortest angular difference from north
-  const diff = Math.abs(((h + 540) % 360) - 180);
+  $('h').textContent = Math.round(corrected) + '°';
+
+  // Calculate shortest distance from north
+  const diff = Math.min(corrected, 360 - corrected);
 
   setHum(diff <= tol);
 }
 
 $('go').onclick = async () => {
   try {
-    const r = await DeviceOrientationEvent.requestPermission();
+    if (
+      typeof DeviceOrientationEvent.requestPermission === 'function'
+    ) {
+      const r = await DeviceOrientationEvent.requestPermission();
 
-    if (r !== 'granted') {
-      $('s').textContent = 'Permission denied';
-      return;
+      if (r !== 'granted') {
+        $('s').textContent = 'Permission denied';
+        return;
+      }
     }
 
     applyTol();
     startHum();
 
+    await ac.resume();
     await lock();
 
     addEventListener('deviceorientation', onHeading);
