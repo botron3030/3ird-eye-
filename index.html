@@ -1,21 +1,19 @@
 <!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<body style="background:#000;color:#300;margin:0;text-align:center">
-<button id="go" style="font:32px sans-serif;margin-top:40vh">Start</button>
+<body style="background:#000;color:#999;margin:0;text-align:center;font-family:sans-serif">
+<button id="go" style="font:32px sans-serif;margin-top:20vh">Start</button>
+<button id="t" style="font:20px sans-serif;margin:20px">Test haptic</button>
 <div id="h" style="font:80px monospace"></div>
-<label style="position:fixed;bottom:8px;left:8px;transform:scale(.6);filter:brightness(.15)"><input type="checkbox" switch id="sw"></label>
+<label><input type="checkbox" switch id="sw"></label>
 <script>
 let last = 0, wl;
 async function lock() {
   try { wl = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && wl) lock();
-});
+t.onclick = () => sw.click();
 go.onclick = async () => {
   await DeviceOrientationEvent.requestPermission();
   await lock();
-  go.style.display = 'none';
   addEventListener('deviceorientation', e => {
     const h = e.webkitCompassHeading;
     if (h == null) return;
