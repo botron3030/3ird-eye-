@@ -1,21 +1,47 @@
+
 <!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>3ird eye</title>
+
 <body style="font-family:sans-serif;text-align:center;margin:0;padding:20px">
+
 <h1 id="h" style="font:bold 90px monospace;margin:20px 0">--</h1>
+
 <div id="s">Tap Start</div>
-<p><button id="go" style="font-size:30px;padding:12px 30px">Start</button></p>
-<p>Window ± <input id="tol" type="number" value="15" style="font-size:24px;width:60px">°
-<button id="setTol" style="font-size:20px;padding:6px 14px">Set</button></p>
-<p>Pitch <input id="hz" type="number" value="120" style="font-size:24px;width:80px"> Hz
-<button id="setHz" style="font-size:20px;padding:6px 14px">Set</button></p>
+
+<p>
+  <button id="go" style="font-size:30px;padding:12px 30px">
+    Start
+  </button>
+</p>
+
+<p>
+  Window ±
+  <input id="tol" type="number" value="15" style="font-size:24px;width:60px">°
+  <button id="setTol" style="font-size:20px;padding:6px 14px">
+    Set
+  </button>
+</p>
+
+<p>
+  Pitch
+  <input id="hz" type="number" value="120" style="font-size:24px;width:80px"> Hz
+  <button id="setHz" style="font-size:20px;padding:6px 14px">
+    Set
+  </button>
+</p>
+
 <script>
 const $ = id => document.getElementById(id);
+
 let ac, gain, o1, o2, wl, tol = 15;
 
 async function lock() {
-  try { wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+  try {
+    wl = await navigator.wakeLock.request('screen');
+  } catch (e) {}
 }
+
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && ac) lock();
 });
@@ -23,54 +49,107 @@ document.addEventListener('visibilitychange', () => {
 function applyHz() {
   const hz = parseFloat($('hz').value);
   if (!hz || hz < 20) return;
+
   if (o1) {
     o1.frequency.setValueAtTime(hz, ac.currentTime);
     o2.frequency.setValueAtTime(hz * 2, ac.currentTime);
   }
+
   $('s').textContent = 'Pitch ' + hz + ' Hz';
 }
+
 function applyTol() {
   tol = parseFloat($('tol').value) || 15;
   $('s').textContent = 'Window ±' + tol + '°';
 }
+
 $('setHz').onclick = applyHz;
 $('setTol').onclick = applyTol;
-$('hz').addEventListener('keydown', e => { if (e.key === 'Enter') { applyHz(); e.target.blur(); } });
-$('tol').addEventListener('keydown', e => { if (e.key === 'Enter') { applyTol(); e.target.blur(); } });
+
+$('hz').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    applyHz();
+    e.target.blur();
+  }
+});
+
+$('tol').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    applyTol();
+    e.target.blur();
+  }
+});
 
 function startHum() {
-  ac = new (window.AudioContext || webkitAudioContext)();
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+
   gain = ac.createGain();
   gain.gain.value = 0;
   gain.connect(ac.destination);
-  o1 = ac.createOscillator(); o1.type = 'triangle';
-  o2 = ac.createOscillator(); o2.type = 'sine';
-  o1.connect(gain); o2.connect(gain);
-  o1.start(); o2.start();
+
+  o1 = ac.createOscillator();
+  o1.type = 'triangle';
+
+  o2 = ac.createOscillator();
+  o2.type = 'sine';
+
+  o1.connect(gain);
+  o2.connect(gain);
+
+  o1.start();
+  o2.start();
+
   applyHz();
 }
 
 function setHum(on) {
-  gain.gain.setTargetAtTime(on ? 0.6 : 0, ac.currentTime, 0.05);
+  gain.gain.setTargetAtTime(
+    on ? 0.6 : 0,
+    ac.currentTime,
+    0.05
+  );
 }
 
 function onHeading(e) {
   const h = e.webkitCompassHeading;
-  if (h == null) { $('s').textContent = 'No compass data'; return; }
+
+  if (h == null) {
+    $('s').textContent = 'No compass data';
+    return;
+  }
+
   $('h').textContent = Math.round(h) + '°';
-  setHum(Math.min(h, 360 - h) <= tol);
+
+  // Correct shortest angular difference from north
+  const diff = Math.abs(((h + 540) % 360) - 180);
+
+  setHum(diff <= tol);
 }
 
 $('go').onclick = async () => {
   try {
     const r = await DeviceOrientationEvent.requestPermission();
-    if (r !== 'granted') { $('s').textContent = 'Permission denied'; return; }
-  } catch (e) { $('s').textContent = 'Error: ' + e; return; }
-  applyTol();
-  startHum();
-  await lock();
-  addEventListener('deviceorientation', onHeading);
-  $('go').style.display = 'none';
-  $('s').textContent = 'Running';
+
+    if (r !== 'granted') {
+      $('s').textContent = 'Permission denied';
+      return;
+    }
+
+    applyTol();
+    startHum();
+
+    await lock();
+
+    addEventListener('deviceorientation', onHeading);
+
+    $('go').style.display = 'none';
+    $('s').textContent = 'Running';
+
+  } catch (e) {
+    $('s').textContent = 'Error: ' + e;
+  }
 };
 </script>
+
+</body>
+</html>
