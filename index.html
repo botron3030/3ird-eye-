@@ -1,60 +1,56 @@
 <!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>North Buzz</title>
+<title>North Hum</title>
 <body style="font-family:sans-serif;text-align:center;margin:0;padding:20px">
 <h1 id="h" style="font:bold 90px monospace;margin:20px 0">--</h1>
 <div id="s">Tap Start</div>
-<p>
-<button id="go" style="font-size:30px;padding:12px 30px">Start</button>
-<button id="t" style="font-size:30px;padding:12px 30px">Test</button>
-</p>
-<p>Window ± <input id="tol" type="number" value="5" style="font-size:24px;width:60px">°</p>
-<p><label style="font-size:30px">Haptic <input type="checkbox" switch id="sw"></label></p>
+<p><button id="go" style="font-size:30px;padding:12px 30px">Start</button></p>
+<p>Window ± <input id="tol" type="number" value="15" style="font-size:24px;width:60px">°</p>
+<p>Pitch <input id="hz" type="number" value="120" style="font-size:24px;width:80px"> Hz</p>
 <script>
-let last = 0, wl, running = false;
 const $ = id => document.getElementById(id);
-
-function buzz() {
-  try { navigator.vibrate && navigator.vibrate(100); } catch (e) {}
-  sw.click();
-}
+let ac, gain, wl;
 
 async function lock() {
-  try {
-    wl = await navigator.wakeLock.request('screen');
-    $('s').textContent = 'Running, screen stays on';
-  } catch (e) {
-    $('s').textContent = 'Running (wake lock unavailable)';
-  }
+  try { wl = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
-
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && running) lock();
+  if (document.visibilityState === 'visible' && ac) lock();
 });
 
-$('t').onclick = buzz;
+function startHum() {
+  ac = new (window.AudioContext || webkitAudioContext)();
+  gain = ac.createGain();
+  gain.gain.value = 0;
+  gain.connect(ac.destination);
+  const hz = parseFloat($('hz').value) || 120;
+  const o1 = ac.createOscillator(); o1.type = 'triangle'; o1.frequency.value = hz;
+  const o2 = ac.createOscillator(); o2.type = 'sine'; o2.frequency.value = hz * 2;
+  o1.connect(gain); o2.connect(gain);
+  o1.start(); o2.start();
+}
+
+function setHum(on) {
+  gain.gain.setTargetAtTime(on ? 0.6 : 0, ac.currentTime, 0.05);
+}
 
 function onHeading(e) {
   const h = e.webkitCompassHeading;
   if (h == null) { $('s').textContent = 'No compass data'; return; }
   $('h').textContent = Math.round(h) + '°';
-  const off = Math.min(h, 360 - h);
-  const tol = parseFloat($('tol').value) || 5;
-  if (off <= tol && Date.now() - last > 500) {
-    last = Date.now();
-    buzz();
-  }
+  const tol = parseFloat($('tol').value) || 15;
+  setHum(Math.min(h, 360 - h) <= tol);
 }
 
 $('go').onclick = async () => {
   try {
-    if (DeviceOrientationEvent.requestPermission) {
-      const r = await DeviceOrientationEvent.requestPermission();
-      if (r !== 'granted') { $('s').textContent = 'Permission denied'; return; }
-    }
+    const r = await DeviceOrientationEvent.requestPermission();
+    if (r !== 'granted') { $('s').textContent = 'Permission denied'; return; }
   } catch (e) { $('s').textContent = 'Error: ' + e; return; }
-  running = true;
+  startHum();
   await lock();
   addEventListener('deviceorientation', onHeading);
+  $('go').style.display = 'none';
+  $('s').textContent = 'Running';
 };
 </script>
