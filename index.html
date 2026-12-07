@@ -1,27 +1,60 @@
 <!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<body style="background:#000;color:#999;margin:0;text-align:center;font-family:sans-serif">
-<button id="go" style="font:32px sans-serif;margin-top:20vh">Start</button>
-<button id="t" style="font:20px sans-serif;margin:20px">Test haptic</button>
-<div id="h" style="font:80px monospace"></div>
-<label><input type="checkbox" switch id="sw"></label>
+<title>North Buzz</title>
+<body style="font-family:sans-serif;text-align:center;margin:0;padding:20px">
+<h1 id="h" style="font:bold 90px monospace;margin:20px 0">--</h1>
+<div id="s">Tap Start</div>
+<p>
+<button id="go" style="font-size:30px;padding:12px 30px">Start</button>
+<button id="t" style="font-size:30px;padding:12px 30px">Test</button>
+</p>
+<p>Window ± <input id="tol" type="number" value="5" style="font-size:24px;width:60px">°</p>
+<p><label style="font-size:30px">Haptic <input type="checkbox" switch id="sw"></label></p>
 <script>
-let last = 0, wl;
-async function lock() {
-  try { wl = await navigator.wakeLock.request('screen'); } catch (e) {}
+let last = 0, wl, running = false;
+const $ = id => document.getElementById(id);
+
+function buzz() {
+  try { navigator.vibrate && navigator.vibrate(100); } catch (e) {}
+  sw.click();
 }
-t.onclick = () => sw.click();
-go.onclick = async () => {
-  await DeviceOrientationEvent.requestPermission();
-  await lock();
-  addEventListener('deviceorientation', e => {
-    const h = e.webkitCompassHeading;
-    if (h == null) return;
-    document.getElementById('h').textContent = h.toFixed(0) + '°';
-    if (Math.min(h, 360 - h) <= 5 && Date.now() - last > 600) {
-      last = Date.now();
-      sw.click();
+
+async function lock() {
+  try {
+    wl = await navigator.wakeLock.request('screen');
+    $('s').textContent = 'Running, screen stays on';
+  } catch (e) {
+    $('s').textContent = 'Running (wake lock unavailable)';
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && running) lock();
+});
+
+$('t').onclick = buzz;
+
+function onHeading(e) {
+  const h = e.webkitCompassHeading;
+  if (h == null) { $('s').textContent = 'No compass data'; return; }
+  $('h').textContent = Math.round(h) + '°';
+  const off = Math.min(h, 360 - h);
+  const tol = parseFloat($('tol').value) || 5;
+  if (off <= tol && Date.now() - last > 500) {
+    last = Date.now();
+    buzz();
+  }
+}
+
+$('go').onclick = async () => {
+  try {
+    if (DeviceOrientationEvent.requestPermission) {
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted') { $('s').textContent = 'Permission denied'; return; }
     }
-  });
+  } catch (e) { $('s').textContent = 'Error: ' + e; return; }
+  running = true;
+  await lock();
+  addEventListener('deviceorientation', onHeading);
 };
 </script>
